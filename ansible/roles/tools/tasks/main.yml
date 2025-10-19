@@ -1,0 +1,46 @@
+- name: Create tools root directory
+  file:
+    path: "{{ tools_root }}"
+    state: directory
+    owner: "{{ tools_owner }}"
+    group: "{{ tools_group }}"
+    mode: "0755"
+
+- name: Check installed tools binaries
+  stat:
+    path: "/home/{{ tools_owner }}/go/bin/{{ item.name }}"
+  register: tool_bin_result
+  loop: "{{ tools_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install tools from tools_list
+  include_tasks: tool_block.yml
+  loop: "{{ tools_list }}"
+  loop_control:
+    loop_var: item
+    index_var: item_index
+  when: tools_list is defined and tools_list|length > 0
+
+- name: Install Kali known tools
+  apt:
+    name: "{{ kali_tools }}"
+    state: present
+  when: kali_tools is defined and kali_tools|length > 0
+
+- name: Clean up apt cache
+  apt:
+    autoclean: yes
+    autoremove: yes
+  when: kali_tools is defined and kali_tools|length > 0
+
+- name: Copy .sh scripts to remote tools directory
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ tools_root }}/scripts/"
+    owner: "{{ tools_owner }}"
+    group: "{{ tools_group }}"
+    mode: "0755"
+  with_fileglob:
+    - "{{ role_path }}/scripts/*.sh"
+  become: true

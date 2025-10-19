@@ -1,0 +1,5 @@
+---
+# No-op handler to satisfy notification
+- name: restart tmux (noop)
+  debug:
+    msg: "tmux restart not required (noop)"

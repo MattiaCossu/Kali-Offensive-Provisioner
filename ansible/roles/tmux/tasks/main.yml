@@ -1,0 +1,57 @@
+---
+
+# Ensure tmux is installed
+- name: Ensure tmux is installed
+  apt:
+    name: tmux
+    state: present
+    update_cache: true
+  become: true
+
+# Create configuration directory if needed
+- name: Create tmux config directory
+  file:
+    path: "{{ target_home }}/.config/tmux"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+
+# Deploy main tmux configuration
+- name: Deploy tmux configuration file
+  template:
+    src: "tmux.conf.j2"
+    dest: "{{ target_home }}/.tmux.conf"
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0644"
+  notify: restart tmux (noop)
+
+# Ensure TPM (Tmux Plugin Manager) is installed
+- name: Ensure TPM (Tmux Plugin Manager) is installed
+  git:
+    repo: "https://github.com/tmux-plugins/tpm.git"
+    dest: "{{ target_home }}/.tmux/plugins/tpm"
+    update: yes
+  become: true
+  become_user: "{{ target_user }}"
+
+# Wait for TPM clone completion before installing plugins
+- name: Ensure TPM directory exists
+  stat:
+    path: "{{ target_home }}/.tmux/plugins/tpm/bin/install_plugins"
+  register: tpm_bin
+
+# Install tmux plugins automatically (if tpm ready)
+- name: Install tmux plugins via TPM
+  become_user: "{{ target_user }}"
+  shell: |
+    set -e
+    tmux start-server
+    tmux new-session -d -s __ansible_tpm_install__ "sleep 1"
+    {{ target_home }}/.tmux/plugins/tpm/bin/install_plugins
+    tmux kill-session -t __ansible_tpm_install__
+  args:
+    executable: /bin/bash
+  when: tpm_bin.stat.exists
+  ignore_errors: false

@@ -1,0 +1,61 @@
+---
+# Ensure Zsh is installed
+- name: Ensure zsh and dependencies are installed
+  apt:
+    name:
+      - zsh
+      - git
+      - curl
+      - wget
+      - fonts-powerline
+      - zsh-syntax-highlighting
+      - zsh-autosuggestions
+      - command-not-found
+    state: present
+    update_cache: true
+  become: true
+
+# Ensure zsh is default shell for the user
+- name: Set zsh as default shell
+  user:
+    name: "{{ target_user }}"
+    shell: /usr/bin/zsh
+  become: true
+
+# Ensure configuration directory exists
+- name: Ensure .config/zsh directory exists
+  file:
+    path: "{{ target_home }}/.config/zsh"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+
+# Deploy main zsh configuration file
+- name: Deploy .zshrc configuration
+  copy:
+    src: "zshrc"
+    dest: "{{ target_home }}/.zshrc"
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0644"
+
+# Clone optional plugin repositories (for future manual expansion)
+- name: Ensure useful zsh plugin repositories are installed
+  become_user: "{{ target_user }}"
+  git:
+    repo: "{{ item.repo }}"
+    dest: "{{ target_home }}/.zsh/{{ item.name }}"
+    update: yes
+  loop:
+    - { name: "zsh-syntax-highlighting", repo: "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
+    - { name: "zsh-autosuggestions", repo: "https://github.com/zsh-users/zsh-autosuggestions.git" }
+  ignore_errors: true
+
+# Validate zshrc syntax
+- name: Validate zsh configuration syntax
+  become_user: "{{ target_user }}"
+  shell: "zsh -n {{ target_home }}/.zshrc"
+  register: zsh_check
+  changed_when: false
+  failed_when: zsh_check.rc != 0

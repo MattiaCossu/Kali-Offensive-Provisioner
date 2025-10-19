@@ -1,0 +1,105 @@
+---
+# roles/guest_additions/tasks/main.yml
+
+- name: Detect virtualization provider
+  ansible.builtin.setup:
+    filter: ansible_virtualization_type
+  register: virt_info
+
+# ---------------------- VirtualBox ----------------------
+- name: VirtualBox guest integration
+  when: virt_info.ansible_facts.ansible_virtualization_type == "virtualbox"
+  block:
+
+    - name: Ensure base build bits (safe meta-headers on Kali/Debian)
+      apt:
+        name:
+          - build-essential
+          - dkms
+          - linux-headers-amd64
+        state: present
+        update_cache: yes
+      become: true
+
+    - name: Install VirtualBox guest packages (Kali-recommended)
+      apt:
+        name:
+          - virtualbox-guest-utils
+          - virtualbox-guest-x11
+        state: present
+      become: true
+
+    - name: Load VirtualBox kernel modules
+      shell: |
+        modprobe -a vboxguest vboxsf vboxvideo || true
+      args:
+        executable: /bin/bash
+      become: true
+
+    - name: Check if VBoxService systemd unit exists
+      ansible.builtin.stat:
+        path: /lib/systemd/system/vboxservice.service
+      register: vbox_service_unit
+      become: true
+
+    - name: Enable and start VBoxService if available
+      ansible.builtin.systemd:
+        name: vboxservice
+        state: started
+        enabled: yes
+      when: vbox_service_unit.stat.exists
+      become: true
+
+    - name: Start VBoxClient integrations if VBoxService missing
+      ansible.builtin.shell: |
+        for feature in clipboard draganddrop display checkhostversion; do
+          if command -v VBoxClient >/dev/null 2>&1; then
+            pgrep -f "VBoxClient --${feature}" >/dev/null 2>&1 || \
+              runuser -l {{ tools_owner | default('vagrant') }} -c "VBoxClient --${feature}" || true
+          fi
+        done
+      args:
+        executable: /bin/bash
+      when: not vbox_service_unit.stat.exists
+      become: true
+      ignore_errors: yes
+
+# ---------------------- VMware ----------------------
+- name: VMware guest tools
+  when: virt_info.ansible_facts.ansible_virtualization_type is search("vmware")
+  block:
+    - name: Install open-vm-tools
+      apt:
+        name: open-vm-tools
+        state: present
+        update_cache: yes
+      become: true
+    - name: Ensure open-vm-tools running
+      systemd:
+        name: open-vm-tools
+        enabled: true
+        state: started
+      become: true
+
+# ---------------------- KVM/Libvirt ----------------------
+- name: QEMU/KVM guest agent
+  when: virt_info.ansible_facts.ansible_virtualization_type is search("kvm|qemu")
+  block:
+    - name: Install qemu-guest-agent
+      apt:
+        name: qemu-guest-agent
+        state: present
+        update_cache: yes
+      become: true
+    - name: Ensure qemu-guest-agent running
+      systemd:
+        name: qemu-guest-agent
+        enabled: true
+        state: started
+      become: true
+
+# ---------------------- Fallback ----------------------
+- name: Skip message for unsupported type
+  debug:
+    msg: "Skipping Guest Additions: unsupported virtualization '{{ virt_info.ansible_facts.ansible_virtualization_type | default('unknown') }}'"
+  when: virt_info.ansible_facts.ansible_virtualization_type not in ['virtualbox','vmware','kvm','qemu']

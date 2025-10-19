@@ -1,0 +1,88 @@
+- name: Assure category directory exists for {{ item.name }}
+  file:
+    path: "{{ tools_root }}/{{ item.category | default('misc') }}/{{ item.name }}"
+    state: directory
+    owner: "{{ tools_owner }}"
+    group: "{{ tools_group }}"
+    mode: "0755"
+
+- name: Download release files for {{ item.name }} (if release_url defined)
+  when: item.release_url is defined and item.release_url | length > 0
+  become_user: "{{ tools_owner }}"
+  vars:
+    release_urls: "{{ item.release_url }}"
+  block:
+    - name: Download release file
+      get_url:
+        url: "{{ release_url_item }}"
+        dest: "{{ tools_root }}/{{ item.category | default('misc') }}/{{ item.name }}/{{ release_url_item | basename }}"
+        mode: '0755'
+        force: no
+      loop: "{{ release_urls }}"
+      loop_control:
+        loop_var: release_url_item
+        label: "{{ release_url_item }}"
+
+- name: Clone or update {{ item.name }} repository (if no release_url)
+  git:
+    repo: "{{ item.repo }}"
+    dest: "{{ tools_root }}/{{ item.category | default('misc') }}/{{ item.name }}"
+    update: yes
+    version: "{{ item.version | default('HEAD') }}"
+    force: yes
+    accept_hostkey: yes
+  become_user: "{{ tools_owner }}"
+  when: item.release_url is not defined or item.release_url | length == 0
+
+- name: Check post_install marker for {{ item.name }}
+  stat:
+    path: "{{ tools_root }}/{{ item.category | default('misc') }}/{{ item.name }}/.post_install_done"
+  register: post_install_marker
+  become_user: "{{ tools_owner }}"
+
+- name: Ensure Docker daemon is running before post_install
+  block:
+    - name: Check Docker status
+      command: systemctl is-active docker
+      register: docker_status
+      failed_when: false
+      changed_when: false
+
+    - name: Start Docker if inactive
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      when: docker_status.rc != 0
+      become: true
+
+    - name: Wait for Docker socket to be ready
+      wait_for:
+        path: /var/run/docker.sock
+        state: present
+        timeout: 30
+      become: true
+  when: "'docker' in (item.post_install | default(''))"
+
+- name: Exec post_install for {{ item.name }}
+  vars:
+    target_dir: "{{ tools_root }}/{{ item.category | default('misc') }}/{{ item.name }}"
+  shell: |
+    set -euo pipefail
+    cd "{{ target_dir }}"
+    export HOME="/home/{{ tools_owner }}"
+    export USER="{{ tools_owner }}"
+    {{ item.post_install }}
+    chown -R {{ tools_owner }}:{{ tools_group }} "{{ target_dir }}"
+    touch .post_install_done
+  args:
+    executable: /bin/bash
+  register: postinstall_out
+  become: true
+  retries: 5
+  delay: 6
+  until: postinstall_out.rc == 0
+  when:
+    - item.post_install is defined
+    - item.post_install | length > 0
+    - not post_install_marker.stat.exists

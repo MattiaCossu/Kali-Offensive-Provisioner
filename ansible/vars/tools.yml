@@ -1,0 +1,105 @@
+tools_list:
+  # ---- [Pivoting e Tunneling] ----
+  - name: "chisel"
+    category: "pivoting"
+    repo: "https://github.com/jpillora/chisel.git"
+    release_url:
+    - "https://github.com/jpillora/chisel/releases/download/v1.11.3/chisel_1.11.3_linux_amd64.deb"
+    - "https://github.com/jpillora/chisel/releases/download/v1.11.3/chisel_1.11.3_windows_amd64.zip"
+  - name: "static-binary"
+    category: "pivoting"
+    repo: "https://github.com/andrew-d/static-binaries.git"
+
+  # ---- [Windows and AD Stuff] ----
+  # - SeImpersonatePrivilege Exploits
+  - name: "GodPotato"
+    category: "windows/privilege_escalation/SeImpersonatePrivilege"
+    repo: "https://github.com/BeichenDream/GodPotato"
+    version: "main"
+    release_url:
+    - "https://github.com/BeichenDream/GodPotato/releases/download/V1.20/GodPotato-NET2.exe"
+    - "https://github.com/BeichenDream/GodPotato/releases/download/V1.20/GodPotato-NET35.exe"
+  - name: "PrintSpoofer"
+    category: "windows/privilege_escalation/SeImpersonatePrivilege"
+    repo: "https://github.com/itm4n/PrintSpoofer.git"
+    version: "master"
+    release_url:
+    - "https://github.com/itm4n/PrintSpoofer/releases/download/v1.0/PrintSpoofer32.exe"
+    - "https://github.com/itm4n/PrintSpoofer/releases/download/v1.0/PrintSpoofer64.exe"
+  - name: "SigmaPotato"
+    category: "windows/privilege_escalation/SeImpersonatePrivilege"
+    repo: "https://github.com/tylerdotrar/SigmaPotato.git"
+    version: "main"
+    release_url:
+    - "https://github.com/tylerdotrar/SigmaPotato/releases/download/v1.2.6/SigmaPotato.exe"
+  # - SeBackupPrivilege Exploits
+  - name: "SeBackupPrivilege"
+    category: "windows/privilege_escalation/SeBackupPrivilege"
+    repo: "https://github.com/giuliano108/SeBackupPrivilege.git"
+    version: "master"
+  # - AD Stuff
+  - name: "BloodHound"
+    category: "windows/active_directory"
+    repo: "https://github.com/SpecterOps/BloodHound.git"
+    version: "main"
+    release_url:
+    - "https://github.com/SpecterOps/bloodhound-cli/releases/latest/download/bloodhound-cli-linux-amd64.tar.gz"
+    post_install: "bash -c 'tar -xvzf bloodhound-cli-linux-amd64.tar.gz && ./bloodhound-cli install'"
+  - name: "GhostPack"
+    category: "windows/active_directory/enumeration"
+    repo: "https://github.com/r3motecontrol/Ghostpack-CompiledBinaries.git"
+    version: "master"
+  - name: "PowerSploit"
+    category: "windows/active_directory/enumeration"
+    repo: "https://github.com/PowerShellMafia/PowerSploit.git"
+  - name: "TargetedKerberoast"
+    category: "windows/active_directory/kerberos"
+    repo: "https://github.com/ShutdownRepo/targetedKerberoast.git"
+    version: "main"
+  - name: "Kerbrute"
+    category: "windows/active_directory/kerberos"
+    repo: "https://github.com/ropnop/kerbrute.git"
+    version: "master"
+    release_url:
+    - "https://github.com/ropnop/kerbrute/releases/download/v1.0.3/kerbrute_linux_amd64"
+    - "https://github.com/ropnop/kerbrute/releases/download/v1.0.3/kerbrute_windows_amd64.exe"
+  - name: "NtlmTheft"
+    category: "windows/active_directory/ntlm"
+    repo: "https://github.com/Greenwolf/ntlm_theft.git"
+    version: "master"
+  - name: "pyGPOAbuse"
+    category: "windows/active_directory/gpo"
+    repo: "https://github.com/Hackndo/pyGPOAbuse.git"
+    version: "master"
+  - name: "pywhisker"
+    category: "windows/active_directory/shadow_credentials"
+    repo: "https://github.com/ShutdownRepo/pywhisker.git"
+    version: "main"
+
+  # ---- [Web Stuff] ----
+  - name: "subfinder"
+    category: "web"
+    repo: "https://github.com/projectdiscovery/subfinder.git"
+    version: "v2.5.0"
+    post_install: "go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+  - name: "httprobe"
+    category: "web"
+    repo: "https://github.com/tomnomnom/httprobe.git"
+    post_install: "go install github.com/tomnomnom/httprobe@latest"
+  - name: "nuclei-templates"
+    category: "web"
+    repo: "https://github.com/projectdiscovery/nuclei-templates.git"
+  - name: "aquatone"
+    category: "web"
+    repo: "https://github.com/shelld3v/aquatone.git"
+  - name: "IIS-ShortName-Scanner"
+    category: "web"
+    repo: "https://github.com/irsdl/IIS-ShortName-Scanner"
+
+# ---- [Kali Tools] ----
+kali_tools:
+  - nmap
+  - feroxbuster
+  - john
+  - hydra
+  - burpsuite

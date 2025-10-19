@@ -1,0 +1,175 @@
+---
+- name: Set password hash for target user
+  set_fact:
+    hashed_password: "{{ target_user_password | password_hash('sha512') }}"
+
+- name: Create or ensure target user exists
+  ansible.builtin.user:
+    name: "{{ target_user }}"
+    password: "{{ hashed_password }}"
+    state: present
+    shell: /bin/bash
+
+- name: Ensure target user home directory exists
+  file:
+    path: "/home/{{ target_user }}"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+
+- name: Add {{ target_user }} to sudoers
+  copy:
+    dest: "/etc/sudoers.d/{{ target_user }}"
+    content: "{{ target_user }} ALL=(ALL) NOPASSWD: ALL"
+    owner: root
+    group: root
+    mode: '0440'
+    
+- name: Set system locale
+  locale_gen:
+    name: "{{ system_locale }}"
+    state: present
+  changed_when: false
+
+- name: Update default locale
+  lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: "LANG={{ system_locale }}"
+    state: present
+
+- name: Set keyboard layout
+  block:
+    - name: Configure keyboard layout
+      debconf:
+        name: "keyboard-configuration"
+        question: "keyboard-configuration/xkb-keymap"
+        value: "{{ keyboard_layout }}"
+        vtype: "select"
+
+    - name: Configure keyboard variant
+      debconf:
+        name: "keyboard-configuration"
+        question: "keyboard-configuration/xkb-variant"
+        value: "{{ keyboard_variant }}"
+        vtype: "string"
+
+    - name: Reconfigure keyboard-configuration package
+      shell: dpkg-reconfigure -f noninteractive keyboard-configuration && touch /var/run/keyboard_reconfigured
+      args:
+        creates: /var/run/keyboard_reconfigured
+
+- name: Reload keyboard-setup service
+  systemd:
+    name: keyboard-setup
+    state: restarted
+    daemon_reload: yes
+  changed_when: false
+
+- name: Ensure locale environment variables are loaded for target user
+  lineinfile:
+    path: "{{ target_home }}/.bashrc"
+    line: 'export LANG={{ system_locale }}'
+    create: yes
+    insertafter: EOF
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: '0644'
+
+- name: Assure git is installed
+  apt:
+    name: git
+    state: present
+    update_cache: true
+
+- name: Assure golang is installed
+  apt:
+    name: golang-go
+    state: present
+    update_cache: yes
+
+- name: Install Docker and Docker Compose
+  block:
+    - name: Install dependencies for Docker repository
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+        update_cache: yes
+      become: true
+
+    - name: Ensure Docker GPG key directory exists
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+      become: true
+
+    - name: Download Docker GPG key
+      get_url:
+        url: https://download.docker.com/linux/debian/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+      become: true
+
+    - name: Add Docker APT repository
+      apt_repository:
+        repo: >
+          deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc]
+          https://download.docker.com/linux/debian
+          {{ 'bookworm' if ansible_distribution_release == 'kali-rolling' else ansible_distribution_release }}
+          stable
+        filename: docker
+        state: present
+      become: true
+
+    - name: Install Docker Engine and Compose plugin
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: yes
+      become: true
+
+    - name: Enable and start Docker service
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      become: true
+
+    - name: Add tools owner to docker group
+      user:
+        name: "{{ tools_owner }}"
+        groups: docker
+        append: yes
+      become: true
+
+    - name: Ensure docker group active for current session (newgrp)
+      shell: |
+        newgrp docker <<'EOF'
+        docker ps >/dev/null 2>&1 || echo "Docker group applied."
+        EOF
+      args:
+        executable: /bin/bash
+      become_user: "{{ tools_owner }}"
+      changed_when: false
+      ignore_errors: true
+
+    - name: Enable and start Docker service
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      become: true
+      notify: "check docker daemon"
+
+  tags: docker

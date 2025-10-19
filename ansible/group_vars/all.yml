@@ -1,0 +1,19 @@
+---
+# Locales
+system_locale: "it_IT.UTF-8"
+keyboard_layout: "it"
+keyboard_variant: "nodeadkeys"
+
+# User who will receive the configuration (e.g., vagrant)
+target_user: "vagrant"
+target_user_password: "vagrant"
+target_home: "/home/{{ target_user }}"
+
+# Root folder where to clone the tools
+tools_root: "{{ target_home }}/Tools"
+
+# Standard permissions and properties for folders
+tools_owner: "{{ target_user }}"
+tools_group: "{{ target_user }}"
+
+ansible_python_interpreter: /usr/bin/python3.13

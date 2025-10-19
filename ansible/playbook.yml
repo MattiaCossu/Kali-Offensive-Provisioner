@@ -1,0 +1,13 @@
+
+- name: Kali Provisioner
+  hosts: all
+  become: true
+  vars_files:
+    - vars/tools.yml
+  roles:
+    - role: system_update
+    - role: os_prep
+    - role: zsh
+    - role: tmux
+    - role: tools
+    - role: guest_additions

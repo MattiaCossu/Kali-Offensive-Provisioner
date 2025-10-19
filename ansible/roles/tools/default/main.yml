@@ -1,0 +1,8 @@
+---
+# list of example tools — overridable in ansible/vars/tools.yml or group_vars
+tools_list:
+  - name: "nmap"               # nome cartella
+    category: "network"        # categoria / sottocartella
+    repo: "https://github.com/nmap/nmap.git"
+    version: "master"
+    # no post_install per nmap (solo clone)
